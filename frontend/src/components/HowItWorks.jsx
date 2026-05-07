@@ -25,7 +25,7 @@ const HowItWorks = () => {
       ),
       label: "Analyze",
       title: "AI Diagnosis",
-      desc: "Our Gemini AI model analyzes your input, identifies the problem, and calculates repair feasibility with a confidence score.",
+      desc: "Our Groq AI model analyzes your input, identifies the problem, and calculates repair feasibility with a confidence score.",
       color: "#38bdf8"
     },
     {

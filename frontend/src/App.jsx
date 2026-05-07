@@ -115,7 +115,7 @@ function App() {
             } />
             <Route path="/profile" element={
               <ProtectedRoute currentUser={currentUser}>
-                <ProfilePage currentUser={currentUser} />
+                <ProfilePage currentUser={currentUser} onUpdateUser={handleLogin} showToast={showToast} />
               </ProtectedRoute>
             } />
             <Route path="*" element={<Navigate to="/" />} />

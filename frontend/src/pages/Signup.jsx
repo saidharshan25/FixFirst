@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-
 const Signup = ({ onLogin, showToast }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -9,16 +8,13 @@ const Signup = ({ onLogin, showToast }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-
   const from = location.state?.from?.pathname || '/scan';
-
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       showToast("❌ Passwords do not match.");
       return;
     }
-
     setIsLoading(true);
     try {
       const response = await fetch('http://localhost:3000/api/auth/signup', {
@@ -26,13 +22,10 @@ const Signup = ({ onLogin, showToast }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password })
       });
-
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.error || "Signup failed");
       }
-
       onLogin(data);
       showToast(`Welcome to FixFirst, ${name}! 🎉`);
       navigate(from, { replace: true });
@@ -69,7 +62,7 @@ const Signup = ({ onLogin, showToast }) => {
               <input 
                 type="text" 
                 className="form-input-v3" 
-                placeholder="John Doe"
+                placeholder="User Name"
                 required 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -223,5 +216,4 @@ const Signup = ({ onLogin, showToast }) => {
     </div>
   );
 };
-
 export default Signup;

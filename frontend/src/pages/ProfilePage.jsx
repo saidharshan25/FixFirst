@@ -1,9 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import Dashboard from '../components/Dashboard';
 
-const ProfilePage = ({ currentUser }) => {
+const ProfilePage = ({ currentUser, onUpdateUser, showToast }) => {
   const [activeTab, setActiveTab] = useState('history');
+  const [isEditing, setIsEditing] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: ''
+  });
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      setFormData({
+        name: currentUser.name || '',
+        email: currentUser.email || ''
+      });
+    }
+  }, [currentUser]);
 
   if (!currentUser) {
     return (
@@ -16,6 +37,116 @@ const ProfilePage = ({ currentUser }) => {
       </div>
     );
   }
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handlePasswordChange = (e) => {
+    setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('ff_token');
+      const response = await fetch('http://localhost:3000/api/auth/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(formData)
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        onUpdateUser({ user: data.user, token });
+        setIsEditing(false);
+        if (showToast) showToast("Profile updated successfully!");
+      } else {
+        if (showToast) showToast(data.error || "Failed to update profile.");
+      }
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      if (showToast) showToast("Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updatePassword = async (e) => {
+    e.preventDefault();
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      if (showToast) showToast("New passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('ff_token');
+      const response = await fetch('http://localhost:3000/api/auth/change-password', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        if (showToast) showToast("Password updated successfully ✅");
+        setPasswordData({
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: ''
+        });
+        setIsChangingPassword(false);
+      } else {
+        if (showToast) showToast(data.error || "Failed to update password.");
+      }
+    } catch (error) {
+      console.error("Error updating password:", error);
+      if (showToast) showToast("Network error.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm("WARNING: This will permanently delete your account and all diagnosis history. This action cannot be undone. Are you sure?")) {
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('ff_token');
+      const response = await fetch('http://localhost:3000/api/auth/account', {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        localStorage.removeItem('ff_token');
+        localStorage.removeItem('ff_user');
+        window.location.href = '/';
+      } else {
+        const data = await response.json();
+        if (showToast) showToast(data.error || "Failed to delete account.");
+      }
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      if (showToast) showToast("Network error.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="profile-page-v2">
@@ -72,36 +203,162 @@ const ProfilePage = ({ currentUser }) => {
             onClick={() => setActiveTab('info')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}>
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
             </svg>
-            Account Details
+            Personal Info & Security
           </button>
         </div>
 
         <div className="tab-content-v2 reveal delay-2">
           {activeTab === 'info' && (
-            <div className="glass-card no-hover">
-              <h3 className="section-title-sm-v3">Personal Information</h3>
-              <div className="info-grid-v3">
-                <div className="info-item-v3">
-                  <span className="info-label-v3">Full Name</span>
-                  <span className="info-value-v3">{currentUser.name}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              <div className="glass-card no-hover">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+                  <h3 className="section-title-sm-v3" style={{ margin: 0 }}>Personal Information</h3>
+                  {!isEditing ? (
+                    <button onClick={() => setIsEditing(true)} className="btn btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}>
+                      Edit Details
+                    </button>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                      <button onClick={() => setIsEditing(false)} className="btn btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', background: 'transparent' }}>
+                        Cancel
+                      </button>
+                      <button onClick={handleSave} disabled={loading} className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}>
+                        {loading ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className="info-item-v3">
-                  <span className="info-label-v3">Email Address</span>
-                  <span className="info-value-v3">{currentUser.email}</span>
-                </div>
-                <div className="info-item-v3">
-                  <span className="info-label-v3">Account Role</span>
-                  <span className="info-value-v3" style={{ textTransform: 'capitalize' }}>{currentUser.role || 'User'}</span>
-                </div>
-                <div className="info-item-v3">
-                  <span className="info-label-v3">Member Since</span>
-                  <span className="info-value-v3">April 2026</span>
+
+                <div className="info-grid-v3">
+                  <div className="info-item-v3">
+                    <span className="info-label-v3">Full Name</span>
+                    {isEditing ? (
+                      <input 
+                        type="text" 
+                        name="name" 
+                        value={formData.name} 
+                        onChange={handleChange} 
+                        className="edit-input-v3"
+                      />
+                    ) : (
+                      <span className="info-value-v3">{currentUser.name}</span>
+                    )}
+                  </div>
+                  <div className="info-item-v3">
+                    <span className="info-label-v3">Email Address</span>
+                    {isEditing ? (
+                      <input 
+                        type="email" 
+                        name="email" 
+                        value={formData.email} 
+                        onChange={handleChange} 
+                        className="edit-input-v3"
+                      />
+                    ) : (
+                      <span className="info-value-v3">{currentUser.email}</span>
+                    )}
+                  </div>
+                  <div className="info-item-v3">
+                    <span className="info-label-v3">Account Role</span>
+                    <span className="info-value-v3" style={{ textTransform: 'capitalize' }}>{currentUser.role || 'User'}</span>
+                  </div>
+                  <div className="info-item-v3">
+                    <span className="info-label-v3">Member Since</span>
+                    <span className="info-value-v3">April 2026</span>
+                  </div>
                 </div>
               </div>
-              <button className="btn btn-secondary btn-edit-v3">Edit Profile</button>
+
+              <div className="glass-card no-hover">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isChangingPassword ? '2rem' : '0' }}>
+                  <h3 className="section-title-sm-v3" style={{ margin: 0 }}>Account Security</h3>
+                  {!isChangingPassword && (
+                    <button 
+                      onClick={() => setIsChangingPassword(true)} 
+                      className="btn btn-secondary" 
+                      style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}
+                    >
+                      Change Password
+                    </button>
+                  )}
+                </div>
+
+                {isChangingPassword ? (
+                  <form onSubmit={updatePassword} style={{ maxWidth: '400px' }}>
+                    <div className="info-item-v3" style={{ border: 'none', marginBottom: '1.5rem' }}>
+                      <span className="info-label-v3">Current Password</span>
+                      <input 
+                        type="password" 
+                        name="currentPassword" 
+                        value={passwordData.currentPassword} 
+                        onChange={handlePasswordChange} 
+                        className="edit-input-v3"
+                        required
+                      />
+                    </div>
+                    <div className="info-item-v3" style={{ border: 'none', marginBottom: '1.5rem' }}>
+                      <span className="info-label-v3">New Password</span>
+                      <input 
+                        type="password" 
+                        name="newPassword" 
+                        value={passwordData.newPassword} 
+                        onChange={handlePasswordChange} 
+                        className="edit-input-v3"
+                        required
+                      />
+                    </div>
+                    <div className="info-item-v3" style={{ border: 'none', marginBottom: '2rem' }}>
+                      <span className="info-label-v3">Confirm New Password</span>
+                      <input 
+                        type="password" 
+                        name="confirmPassword" 
+                        value={passwordData.confirmPassword} 
+                        onChange={handlePasswordChange} 
+                        className="edit-input-v3"
+                        required
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                      <button 
+                        type="button" 
+                        onClick={() => setIsChangingPassword(false)} 
+                        className="btn btn-secondary" 
+                        style={{ padding: '0.8rem 1.5rem', background: 'transparent' }}
+                      >
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={loading} className="btn btn-primary" style={{ padding: '0.8rem 2rem' }}>
+                        {loading ? 'Updating...' : 'Update Password'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.5rem' }}>
+                    Keep your account secure by regularly updating your password.
+                  </p>
+                )}
+              </div>
+
+              <div className="glass-card no-hover" style={{ border: '1.5px solid #fee2e2' }}>
+                <h4 style={{ color: '#ef4444', marginBottom: '1rem', fontWeight: 800 }}>Danger Zone</h4>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+                  Once you delete your account, there is no going back. Please be certain.
+                </p>
+                <button 
+                  onClick={handleDeleteAccount}
+                  className="btn btn-secondary" 
+                  style={{ 
+                    borderColor: '#fee2e2', 
+                    color: '#ef4444',
+                    padding: '0.8rem 1.5rem'
+                  }}
+                >
+                  Delete My Account
+                </button>
+              </div>
             </div>
           )}
 
@@ -151,7 +408,22 @@ const ProfilePage = ({ currentUser }) => {
         .info-item-v3 { border-bottom: 1px dashed var(--border-color); padding-bottom: 0.8rem; }
         .info-label-v3 { display: block; font-size: 0.75rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.4rem; letter-spacing: 0.5px; }
         .info-value-v3 { font-size: 1rem; font-weight: 700; color: var(--text-main); }
-        .btn-edit-v3 { margin-top: 2rem; padding: 0.8rem 1.5rem; border-radius: 1rem; font-size: 0.9rem; color: var(--text-main); }
+        
+        .edit-input-v3 {
+          width: 100%;
+          background: var(--bg-body);
+          border: 1px solid var(--border-color);
+          border-radius: 8px;
+          padding: 0.5rem 0.8rem;
+          color: var(--text-main);
+          font-size: 0.95rem;
+          font-weight: 600;
+          outline: none;
+        }
+        .edit-input-v3:focus {
+          border-color: var(--primary);
+          box-shadow: 0 0 0 2px var(--primary-glow);
+        }
         
         @media (max-width: 768px) {
           .user-profile-header-v3 { flex-direction: column; text-align: center; gap: 1.5rem; }

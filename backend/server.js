@@ -172,6 +172,70 @@ app.get("/api/auth/me", checkDbConnection, async (req, res) => {
   }
 });
 
+app.put("/api/auth/profile", checkDbConnection, async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(" ")[1];
+    if (!token) return res.status(401).json({ error: "Authentication required." });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const { name, email } = req.body;
+
+    const user = await User.findById(decoded.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+
+    if (email && email.toLowerCase() !== user.email) {
+      const existingUser = await User.findOne({ email: email.toLowerCase() });
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already in use." });
+      }
+      user.email = email.toLowerCase();
+    }
+
+    if (name) user.name = name;
+
+    await user.save();
+
+    res.json({
+      message: "Profile updated successfully ✅",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      }
+    });
+  } catch (error) {
+    console.error("Update Profile Error:", error);
+    res.status(500).json({ error: "Failed to update profile." });
+  }
+});
+
+app.put("/api/auth/change-password", checkDbConnection, async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(" ")[1];
+    if (!token) return res.status(401).json({ error: "Authentication required." });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const { currentPassword, newPassword } = req.body;
+
+    const user = await User.findById(decoded.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ error: "Incorrect current password." });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    res.json({ message: "Password updated successfully ✅" });
+  } catch (error) {
+    console.error("Change Password Error:", error);
+    res.status(500).json({ error: "Failed to update password." });
+  }
+});
+
 // Diagnosis History Routes
 app.post("/api/diagnosis/save", checkDbConnection, async (req, res) => {
   try {
@@ -218,6 +282,49 @@ app.get("/api/diagnosis/history", checkDbConnection, async (req, res) => {
   } catch (error) {
     console.error("Fetch History Error:", error);
     res.status(500).json({ error: "Failed to fetch history." });
+  }
+});
+
+app.delete("/api/diagnosis/:id", checkDbConnection, async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(" ")[1];
+    if (!token) return res.status(401).json({ error: "Authentication required." });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const diagnosis = await Diagnosis.findOneAndDelete({ _id: req.params.id, userId: decoded.id });
+    
+    if (!diagnosis) {
+      return res.status(404).json({ error: "Diagnosis not found or unauthorized." });
+    }
+
+    res.json({ message: "Diagnosis deleted successfully ✅" });
+  } catch (error) {
+    console.error("Delete Diagnosis Error:", error);
+    res.status(500).json({ error: "Failed to delete diagnosis." });
+  }
+});
+
+app.delete("/api/auth/account", checkDbConnection, async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(" ")[1];
+    if (!token) return res.status(401).json({ error: "Authentication required." });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Delete user's diagnosis history first
+    await Diagnosis.deleteMany({ userId: decoded.id });
+    
+    // Delete the user
+    const user = await User.findByIdAndDelete(decoded.id);
+    
+    if (!user) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    res.json({ message: "Account and all associated data deleted successfully ✅" });
+  } catch (error) {
+    console.error("Delete Account Error:", error);
+    res.status(500).json({ error: "Failed to delete account." });
   }
 });
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 const Dashboard = ({ currentUser }) => {
   const [filter, setFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [history, setHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
@@ -59,9 +60,13 @@ const Dashboard = ({ currentUser }) => {
     );
   };
 
-  const filteredHistory = filter === 'all' ? history : history.filter(item => {
+  const filteredHistory = history.filter(item => {
     const type = item.diyPossible ? 'diy' : 'service';
-    return type === filter;
+    const matchesFilter = filter === 'all' || type === filter;
+    const matchesSearch = item.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          item.applianceType?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          item.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
   });
 
   const stats = {
@@ -71,6 +76,29 @@ const Dashboard = ({ currentUser }) => {
       const match = curr.cost?.match(/\d+/);
       return acc + (match ? parseInt(match[0]) : 0);
     }, 0)
+  };
+
+  const handleDelete = async (id, e) => {
+    e.stopPropagation();
+    if (!window.confirm("Are you sure you want to delete this diagnosis from your history?")) return;
+
+    try {
+      const token = localStorage.getItem('ff_token');
+      const response = await fetch(`http://localhost:3000/api/diagnosis/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        setHistory(history.filter(item => item._id !== id));
+      } else {
+        const data = await response.json();
+        alert(data.error || "Failed to delete.");
+      }
+    } catch (error) {
+      console.error("Error deleting history item:", error);
+      alert("Network error.");
+    }
   };
 
   return (
@@ -143,10 +171,24 @@ const Dashboard = ({ currentUser }) => {
       <div className="history-section-v3 reveal delay-2">
         <div className="history-header-v3">
           <h3>Recent History</h3>
-          <div className="filter-pill-group">
-            <button className={`filter-pill ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>All</button>
-            <button className={`filter-pill ${filter === 'diy' ? 'active' : ''}`} onClick={() => setFilter('diy')}>DIY</button>
-            <button className={`filter-pill ${filter === 'service' ? 'active' : ''}`} onClick={() => setFilter('service')}>Service</button>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="search-box-v3">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input 
+                type="text" 
+                placeholder="Search history..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <div className="filter-pill-group">
+              <button className={`filter-pill ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>All</button>
+              <button className={`filter-pill ${filter === 'diy' ? 'active' : ''}`} onClick={() => setFilter('diy')}>DIY</button>
+              <button className={`filter-pill ${filter === 'service' ? 'active' : ''}`} onClick={() => setFilter('service')}>Service</button>
+            </div>
           </div>
         </div>
 
@@ -174,22 +216,35 @@ const Dashboard = ({ currentUser }) => {
                           <span className={`hi-tag-v3 ${type}`}>{type.toUpperCase()}</span>
                           <span className="hi-cost-v3">{item.cost}</span>
                         </div>
-                        <button 
-                          className="btn btn-secondary sm" 
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
-                          onClick={() => {
-                            // We use the navigate to results page but we need to pass the data
-                            // Since setAnalysisResult is in App.jsx, we should probably pass it down or use a different approach
-                            // For now, let's just log it or if we have the prop, use it.
-                            // Actually, let's add a function to App.jsx to set results from history
-                            if (window.setAnalysisResult) {
-                              window.setAnalysisResult(item);
-                              navigate('/results');
-                            }
-                          }}
-                        >
-                          View Report
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button 
+                            className="btn btn-secondary sm" 
+                            style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                            onClick={() => {
+                              if (window.setAnalysisResult) {
+                                window.setAnalysisResult(item);
+                                navigate('/results');
+                              }
+                            }}
+                          >
+                            View Report
+                          </button>
+                          <button 
+                            className="btn btn-secondary sm" 
+                            style={{ 
+                              padding: '0.4rem 0.8rem', 
+                              fontSize: '0.75rem',
+                              borderColor: '#fee2e2',
+                              color: '#ef4444'
+                            }}
+                            onClick={(e) => handleDelete(item._id, e)}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="3 6 5 6 21 6"></polyline>
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -197,7 +252,7 @@ const Dashboard = ({ currentUser }) => {
               })}
               {filteredHistory.length === 0 && (
                 <div className="empty-history-v3">
-                  <p>No records found matching your filter.</p>
+                  <p>No records found matching your search.</p>
                 </div>
               )}
             </>
@@ -228,8 +283,31 @@ const Dashboard = ({ currentUser }) => {
         .stat-label-v3 { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
 
         .history-section-v3 { background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: 2rem; padding: 2rem; }
-        .history-header-v3 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .history-header-v3 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.5rem; }
         .history-header-v3 h3 { font-size: 1.2rem; font-weight: 800; color: var(--text-main); }
+        
+        .search-box-v3 {
+          display: flex;
+          align-items: center;
+          background: var(--bg-elevated);
+          border: 1px solid var(--border-color);
+          border-radius: 50px;
+          padding: 0.4rem 1rem;
+          gap: 10px;
+          min-width: 250px;
+        }
+        .search-box-v3 svg { color: var(--text-muted); }
+        .search-box-v3 input {
+          background: none;
+          border: none;
+          outline: none;
+          color: var(--text-main);
+          font-size: 0.85rem;
+          font-weight: 600;
+          width: 100%;
+        }
+        .search-box-v3 input::placeholder { color: var(--text-muted); opacity: 0.7; }
+
         .filter-pill-group { display: flex; background: var(--bg-elevated); padding: 0.3rem; border-radius: 50px; border: 1px solid var(--border-color); }
         .filter-pill { padding: 0.4rem 1.2rem; border-radius: 50px; border: none; background: none; font-size: 0.85rem; font-weight: 700; color: var(--text-muted); cursor: pointer; transition: all 0.2s; }
         .filter-pill.active { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
@@ -256,6 +334,7 @@ const Dashboard = ({ currentUser }) => {
           .dash-header-v3 { flex-direction: column; align-items: flex-start; gap: 1.5rem; }
           .history-header-v3 { flex-direction: column; align-items: flex-start; gap: 1rem; }
           .history-item-v3 { flex-direction: column; gap: 1rem; }
+          .search-box-v3 { width: 100%; min-width: 0; }
         }
       `}} />
     </section>
