@@ -2,21 +2,21 @@
 
 :root {
   /* Brand Colors */
-  --primary: #22c55e;
-  --primary-dark: #16a34a;
+  --primary: #2ecc71;
+  --primary-dark: #27ae60;
   --primary-light: #4ade80;
-  --primary-glow: rgba(34, 197, 94, 0.25);
-  --primary-subtle: rgba(34, 197, 94, 0.08);
+  --primary-glow: rgba(46, 204, 113, 0.3);
+  --primary-subtle: rgba(46, 204, 113, 0.08);
 
   /* Accent */
   --accent: #38bdf8;
   --accent-dark: #0284c7;
   --accent-light: rgba(56, 189, 248, 0.1);
-  --accent-gradient: linear-gradient(135deg, #22c55e 0%, #38bdf8 100%);
+  --accent-gradient: linear-gradient(135deg, #2ecc71 0%, #38bdf8 100%);
 
   /* Status */
-  --success: #22c55e;
-  --error: #f87171;
+  --success: #2ecc71;
+  --error: #e74c3c;
   --warning: #fbbf24;
 
   /* Layout */
@@ -33,12 +33,12 @@
   --bg-surface: #0d1520;
   --bg-card: rgba(13, 21, 32, 0.8);
   --bg-card-hover: rgba(20, 30, 45, 0.95);
-  --bg-elevated: rgba(255, 255, 255, 0.03);
-  --text-main: #f0f6ff;
+  --bg-elevated: #0f172a;
+  --text-main: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --border-color: rgba(255, 255, 255, 0.08);
-  --nav-bg: rgba(5, 10, 15, 0.85);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --nav-bg: rgba(5, 10, 15, 0.8);
   --shadow-main: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
@@ -47,12 +47,12 @@
   --bg-surface: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #f1f5f9;
-  --bg-elevated: #f1f5f9;
+  --bg-elevated: #ffffff;
   --text-main: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
-  --border-color: rgba(0, 0, 0, 0.08);
-  --nav-bg: rgba(248, 250, 252, 0.85);
+  --border-color: rgba(0, 0, 0, 0.1);
+  --nav-bg: rgba(248, 250, 252, 0.8);
   --shadow-main: 0 10px 30px rgba(0, 0, 0, 0.05);
 }
 
@@ -75,6 +75,51 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* ===================== TOAST NOTIFICATIONS ===================== */
+.toast-v3 {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  z-index: 10001;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  opacity: 0;
+}
+
+.toast-v3.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+.toast-content-v3 {
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  padding: 1rem 1.5rem;
+  border-radius: 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  border: 1px solid var(--border-color);
+}
+
+.toast-icon-v3 {
+  width: 24px;
+  height: 24px;
+  background: var(--success);
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-msg-v3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.2px;
 }
 
 /* ===================== LAYOUT ===================== */
@@ -267,4 +312,110 @@ main {
 @media (max-width: 600px) {
   .footer-grid { grid-template-columns: 1fr; }
   .section-title { font-size: 1.9rem; }
+}
+
+/* ===================== DIAGNOSING PAGE ===================== */
+.diagnosing-page {
+  min-height: calc(100vh - 80px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: var(--bg-body);
+  color: var(--text-main);
+  overflow: hidden;
+}
+
+.scan-bg-effect {
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(var(--primary-subtle) 1px, transparent 1px),
+              linear-gradient(90deg, var(--primary-subtle) 1px, transparent 1px);
+  background-size: 50px 50px;
+  animation: scan-scroll 20s linear infinite;
+}
+@keyframes scan-scroll {
+  from { background-position: 0 0; }
+  to { background-position: 0 500px; }
+}
+
+.diagnosing-content {
+  position: relative;
+  z-index: 2;
+  max-width: 500px;
+  text-align: center;
+}
+
+.ai-loader-container { margin-bottom: 3rem; display: flex; justify-content: center; }
+.ai-loader-v3 {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.loader-ring-outer {
+  position: absolute;
+  width: 100%; height: 100%;
+  border: 2px solid var(--primary-subtle);
+  border-top: 2px solid var(--primary);
+  border-radius: 50%;
+  animation: spin 2s linear infinite;
+}
+.loader-ring-inner {
+  position: absolute;
+  width: 75%; height: 75%;
+  border: 2px solid var(--accent-light);
+  border-bottom: 2px solid var(--accent);
+  border-radius: 50%;
+  animation: spin-reverse 1.5s linear infinite;
+}
+.loader-core {
+  width: 50%; height: 50%;
+  background: var(--primary-subtle);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--primary);
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes spin-reverse { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px var(--primary-glow); transform: scale(1); }
+  50% { box-shadow: 0 0 40px var(--primary-glow); transform: scale(1.05); }
+}
+
+.diag-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 0.5rem; letter-spacing: -1px; }
+.diag-subtitle { color: var(--text-muted); font-size: 1rem; margin-bottom: 3rem; }
+
+.diagnosing-steps-v3 { text-align: left; margin-bottom: 3rem; }
+.diag-step-v3 {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-bottom: 1.2rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  transition: all 0.3s;
+}
+.diag-step-v3.active { color: var(--text-main); transform: translateX(10px); }
+.diag-step-v3.completed { color: var(--primary); }
+
+.step-status-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+.step-dot { width: 6px; height: 6px; background: var(--border-color); border-radius: 50%; }
+.step-dot-pulse {
+  width: 8px; height: 8px; background: var(--primary); border-radius: 50%;
+  box-shadow: 0 0 10px var(--primary);
+  animation: dot-pulse 1s infinite;
+}
+
+.loading-bar-container {
+  width: 100%; height: 6px; background: var(--bg-elevated);
+  border-radius: 10px; overflow: hidden;
+}
+.loading-bar-fill {
+  height: 100%; background: linear-gradient(to right, var(--primary), var(--accent));
+  transition: width 0.5s ease;
 }

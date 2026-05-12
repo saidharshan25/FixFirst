@@ -6,11 +6,11 @@ export async function analyzeProblem(data) {
   const { problem, applianceType, image } = data;
   const userIssue = `Appliance: ${applianceType}. Problem: ${problem}`;
 
-  // The user is using Groq (console.groq.com), not xAI.
-  const apiKey = process.env.GROK_API_KEY;
+  // Support both naming conventions for the API key
+  const apiKey = process.env.GROQ_API_KEY || process.env.GROK_API_KEY;
   
   if (!apiKey || apiKey.trim() === "" || apiKey.includes('your_')) {
-    console.log("⚠️ Groq API Key is missing or invalid. Returning mock response.");
+    console.warn("⚠️ Groq API Key is missing. Returning mock response.");
     return {
       title: "Analysis Results (Mock)",
       description: "Please set your Groq API Key in the .env file.",
@@ -29,21 +29,12 @@ export async function analyzeProblem(data) {
 
   try {
     const isVision = !!image;
-    // Updated models as of May 2026:
-    // Vision/Multimodal: meta-llama/llama-4-scout-17b-16e-instruct
-    // Text-only: llama-3.3-70b-versatile
+    // Model selection based on input type
     const model = isVision ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile";
-    
-    console.log(`📡 Sending request to Groq API using model: ${model}...`);
     
     let userMessageContent;
     if (isVision) {
-      // Ensure image is a proper data URI
-      let imageData = image;
-      if (!image.startsWith('data:')) {
-        imageData = `data:image/jpeg;base64,${image}`;
-      }
-      
+      const imageData = image.startsWith('data:') ? image : `data:image/jpeg;base64,${image}`;
       userMessageContent = [
         { type: "text", text: userIssue },
         { type: "image_url", image_url: { url: imageData } }
@@ -65,20 +56,20 @@ Analyze the user's appliance issue ${isVision ? 'using both their description an
 CRITICAL: You MUST include "applianceType" in your response, set to "${applianceType}".
 
 CRITICAL SAFETY RULE:
-If the issue is very complicated, dangerous, or requires specialized tools/knowledge (e.g., internal electrical failure, gas leaks, structural damage, compressor issues, or deep hardware failure):
+If the issue is very complicated, dangerous, or requires specialized tools/knowledge:
 1. Set "diyPossible" to false.
 2. Set "cost" to "Contact Service Center".
 3. The "reply" MUST state: "This issue is very complicated. For your safety and to ensure a proper fix, you must take your appliance to an authorized service center."
 
-Provide your response in STRICT JSON format with the following keys:
+Provide your response in STRICT JSON format:
 {
   "title": "Short name of the issue",
-  "description": "Brief explanation of what's wrong",
+  "description": "Brief explanation",
   "applianceType": "Type of appliance",
   "diyPossible": true/false,
-  "cost": "Estimated repair cost in INR (or 'Contact Service Center')",
-  "tools": "Estimated cost of basic tools in INR (or 'N/A')",
-  "laborTime": "Estimated time (or 'N/A')",
+  "cost": "Estimated repair cost in INR",
+  "tools": "Estimated cost of tools in INR",
+  "laborTime": "Estimated time",
   "steps": [{"title": "Step title", "desc": "Step description"}],
   "reply": "A helpful conversational reply."
 }`
@@ -95,32 +86,23 @@ Provide your response in STRICT JSON format with the following keys:
       }
     );
 
-    console.log("✅ Received response from Groq API");
     const content = response.data.choices[0].message.content;
     if (!content) throw new Error("Empty response from AI");
 
     const result = JSON.parse(content);
     
-    // Version marker for debugging
-    result._debug_version = "v2-llama4";
-    
-    // Ensure applianceType is present even if AI missed it
+    // Ensure applianceType is present
     if (!result.applianceType) {
       result.applianceType = applianceType || "Unknown";
     }
     
     return result;
   } catch (error) {
-    if (error.response) {
-      console.error("❌ Groq API Error Status:", error.response.status);
-      console.error("❌ Groq API Error Details:", JSON.stringify(error.response.data, null, 2));
-    } else {
-      console.error("❌ Groq API Request Failed:", error.message);
-    }
+    console.error("❌ AI Analysis Error:", error.response?.data || error.message);
     return {
       title: "Analysis Results (Error)",
-      description: "There was an error connecting to the Groq AI service.",
-      reply: `I'm having trouble connecting to Groq: ${error.message}. Please check your API key and network.`,
+      description: "There was an error connecting to the AI service.",
+      reply: `I'm having trouble connecting: ${error.message}.`,
       diyPossible: false,
       cost: "N/A",
       steps: []
