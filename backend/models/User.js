@@ -20,12 +20,6 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user',
   },
-  resetOtp: {
-    type: String,
-  },
-  resetOtpExpires: {
-    type: Date,
-  },
   createdAt: {
     type: Date,
     default: Date.now,

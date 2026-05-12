@@ -7,7 +7,6 @@ import jwt from "jsonwebtoken";
 import User from "./models/User.js";
 import Diagnosis from "./models/Diagnosis.js";
 import { analyzeProblem } from "./module/ai.js";
-import { sendOtpEmail } from "./module/email.js";
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -86,47 +85,6 @@ app.post("/api/auth/login", checkDbConnection, async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: "Login failed." });
-  }
-});
-
-app.post("/api/auth/forgot-password", checkDbConnection, async (req, res) => {
-  try {
-    const { email } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() });
-
-    if (!user) return res.status(404).json({ error: "User not found." });
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetOtp = otp;
-    user.resetOtpExpires = Date.now() + 10 * 60 * 1000;
-    await user.save();
-
-    await sendOtpEmail(user.email, otp);
-    res.json({ message: "OTP sent to your email." });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to send OTP." });
-  }
-});
-
-app.post("/api/auth/reset-password", checkDbConnection, async (req, res) => {
-  try {
-    const { email, otp, newPassword } = req.body;
-    const user = await User.findOne({
-      email: email.toLowerCase(),
-      resetOtp: otp,
-      resetOtpExpires: { $gt: Date.now() },
-    });
-
-    if (!user) return res.status(400).json({ error: "Invalid or expired OTP." });
-
-    user.password = await bcrypt.hash(newPassword, 10);
-    user.resetOtp = undefined;
-    user.resetOtpExpires = undefined;
-    await user.save();
-
-    res.json({ message: "Password updated successfully." });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to reset password." });
   }
 });
 
